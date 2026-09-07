@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 from scipy import linalg
+from scipy.special import softmax
 from torch.utils.data import Dataset, DataLoader
 from torchvision.models.feature_extraction import create_feature_extractor
 
@@ -230,6 +231,13 @@ class FID:
         self.extractor.to('cpu')
         return features
 
+    # Inception Scoreの計算
+    def calc_inception_score(self, features):
+        marginal_dist = np.mean(features, axis=0, keepdims=True)
+        kl_div = np.log(features + 1e-16) - np.log(marginal_dist + 1e-16)
+        IS_score = np.exp(np.mean(np.sum(features * kl_div, axis=1), axis=0))
+        return IS_score
+
     # コンストラクタ
     def __init__(self,
                  device, # 使用するデバイス
@@ -265,6 +273,7 @@ class FID:
                  fake_image_list, # Fake画像ファイルのリスト
                  fake_image_item, # Fake画像リストにおける読み出し対象列の項目名
                  fake_image_dir,  # Fake画像ファイルの保存先ディレクトリ
+                 calc_IS = False,
     ):
         # Real画像リストのデータセット化
         real_dataset = CSVBasedDataset(
@@ -302,6 +311,11 @@ class FID:
         diff = real_m - fake_m
         covmean, _ = linalg.sqrtm(real_v.dot(fake_v), disp=False)
         tr_covmean = np.trace(covmean)
-        score = diff.dot(diff) + np.trace(real_v) + np.trace(fake_v) - 2 * tr_covmean
+        FID_score = diff.dot(diff) + np.trace(real_v) + np.trace(fake_v) - 2 * tr_covmean
 
-        return score
+        if calc_IS:
+            # 参考までに inception score も求める
+            IS_score = self.calc_inception_score(softmax(fake_features, axis=1))
+            return FID_score, IS_score
+        else:
+            return FID_score
