@@ -72,7 +72,7 @@ class MNIST32Dataset(Dataset):
     @staticmethod
     def _make_dict(label_list:list) -> dict:
         label_dict = {}
-        for i, lab in enumerate(set(sorted(label_list))):
+        for i, lab in enumerate(sorted(set(label_list))):
             label_dict[lab] = i
         return label_dict
 
@@ -105,6 +105,15 @@ class MNIST32Dataset(Dataset):
             return self.images[index]
         else:
             return self.images[index], self.labels[index]
+
+
+# MNISTデータセットを平坦化して読み込むクラス
+class FlattenMNIST32Dataset(MNIST32Dataset):
+
+    # コンストラクタ
+    def __init__(self, dataset_csv:str, data_dir:str, data_item:str, label_item:Optional[str]=None):
+        super().__init__(dataset_csv, data_dir, data_item, label_item)
+        self.images = [self.images[i].reshape(-1) for i in range(self.len)]
 
 
 # 画像表示用関数
